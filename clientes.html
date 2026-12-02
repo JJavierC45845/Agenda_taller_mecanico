@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Clientes · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> administra clientes y las motos registradas a su nombre.</div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Clientes y motos</h1>
+            <p class="mb-0" style="color: var(--color-accent);">Directorio del taller.</p>
+        </div>
+        <button class="btn btn-primary" id="btn-nuevo">
+            <i class="bi bi-person-plus me-2"></i>Nuevo cliente
+        </button>
+    </div>
+
+    <div class="card">
+        <div class="mb-3">
+            <h2 class="h5 mb-2">Clientes registrados</h2>
+            <input type="search" class="form-control form-control-sm buscador" id="buscador" placeholder="Nombre, teléfono o placa…">
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Teléfono</th>
+                        <th>Motos</th>
+                        <th>Cliente desde</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-clientes"></tbody>
+            </table>
+        </div>
+
+        <nav class="mt-3" id="paginador-clientes"></nav>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-cliente">Nuevo cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-cliente">
+                <div class="modal-body">
+                    <input type="hidden" id="cliente-id">
+                    <div class="mb-3">
+                        <label for="cliente-nombre" class="form-label">Nombre completo</label>
+                        <input type="text" class="form-control" id="cliente-nombre" maxlength="100" required>
+                    </div>
+                    <div class="mb-1">
+                        <label for="cliente-telefono" class="form-label">Teléfono</label>
+                        <input type="tel" class="form-control" id="cliente-telefono" maxlength="20" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalMotos" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-motos">Motos del cliente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Modelo</th>
+                                <th>Placa</th>
+                                <th>Año</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-motos"></tbody>
+                    </table>
+                </div>
+
+                <hr>
+
+                <h6 class="mb-3">Agregar moto</h6>
+                <form id="form-moto" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label for="moto-modelo" class="form-label">Modelo</label>
+                        <input type="text" class="form-control" id="moto-modelo" maxlength="60" placeholder="Ej. Honda CB190R" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="moto-placa" class="form-label">Placa</label>
+                        <input type="text" class="form-control" id="moto-placa" maxlength="15" placeholder="ABC-12-34" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="moto-ano" class="form-label">Año</label>
+                        <input type="number" class="form-control" id="moto-ano" min="1950" max="2027" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Agregar</button>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.proteger()) return;
+    Demo.montarSidebar("clientes");
+
+    const modalCliente = new bootstrap.Modal(document.getElementById("modalCliente"));
+    const modalMotos = new bootstrap.Modal(document.getElementById("modalMotos"));
+    let clienteActual = null;
+
+    const motosDe = (id) => Demo.estado.motos.filter((m) => m.cliente_id === id);
+
+    const tabla = Demo.tabla({
+        tbody: "#tabla-clientes",
+        paginador: "#paginador-clientes",
+        buscador: "#buscador",
+        columnas: 5,
+        vacio: "No hay clientes con ese criterio.",
+        datos: () => Demo.estado.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+        busca: (c) => `${c.nombre} ${c.telefono} ${motosDe(c.id).map((m) => m.placa + " " + m.modelo).join(" ")}`,
+        fila: (c) => {
+            const motos = motosDe(c.id);
+            return `
+            <tr>
+                <td class="fw-semibold">${Demo.esc(c.nombre)}</td>
+                <td>${Demo.esc(c.telefono)}</td>
+                <td>
+                    ${motos.length}
+                    <small style="color: var(--color-accent);" class="d-block">
+                        ${motos.map((m) => Demo.esc(m.modelo)).join(", ")}
+                    </small>
+                </td>
+                <td class="text-nowrap">${Demo.fecha(c.fecha_creacion)}</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-outline-accent btn-sm" data-motos="${c.id}" title="Ver motos">
+                        <i class="bi bi-bicycle"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" data-editar="${c.id}" title="Editar">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-danger btn-sm" data-eliminar="${c.id}" title="Eliminar">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>`;
+        }
+    });
+
+    document.getElementById("btn-nuevo").addEventListener("click", () => {
+        document.getElementById("titulo-cliente").textContent = "Nuevo cliente";
+        document.getElementById("cliente-id").value = "";
+        document.getElementById("cliente-nombre").value = "";
+        document.getElementById("cliente-telefono").value = "";
+        modalCliente.show();
+    });
+
+    document.getElementById("tabla-clientes").addEventListener("click", (evento) => {
+        const verMotos = evento.target.closest("[data-motos]");
+        const editar = evento.target.closest("[data-editar]");
+        const eliminar = evento.target.closest("[data-eliminar]");
+
+        if (verMotos) {
+            const cliente = Demo.cliente(verMotos.dataset.motos);
+            if (!cliente) return;
+            clienteActual = cliente;
+            document.getElementById("titulo-motos").textContent = `Motos de ${cliente.nombre}`;
+            document.getElementById("form-moto").reset();
+            pintarMotos();
+            modalMotos.show();
+        }
+
+        if (editar) {
+            const cliente = Demo.cliente(editar.dataset.editar);
+            if (!cliente) return;
+            document.getElementById("titulo-cliente").textContent = "Editar cliente";
+            document.getElementById("cliente-id").value = cliente.id;
+            document.getElementById("cliente-nombre").value = cliente.nombre;
+            document.getElementById("cliente-telefono").value = cliente.telefono;
+            modalCliente.show();
+        }
+
+        if (eliminar) {
+            const cliente = Demo.cliente(eliminar.dataset.eliminar);
+            if (!cliente) return;
+
+            const citas = Demo.estado.citas.filter((c) => c.cliente_id === cliente.id);
+            if (citas.length) {
+                Demo.toast(`No puedes eliminar a ${cliente.nombre}: tiene ${citas.length} cita(s) registrada(s).`, "error");
+                return;
+            }
+
+            if (!confirm(`¿Eliminar a ${cliente.nombre} y sus motos?`)) return;
+            Demo.estado.clientes = Demo.estado.clientes.filter((c) => c.id !== cliente.id);
+            Demo.estado.motos = Demo.estado.motos.filter((m) => m.cliente_id !== cliente.id);
+            Demo.guardar();
+            tabla.refrescar();
+            Demo.toast("Cliente eliminado.", "info");
+        }
+    });
+
+    document.getElementById("form-cliente").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const id = document.getElementById("cliente-id").value;
+        const nombre = document.getElementById("cliente-nombre").value.trim();
+        const telefono = document.getElementById("cliente-telefono").value.trim();
+
+        if (!nombre || !telefono) return Demo.toast("Completa el nombre y el teléfono.", "error");
+
+        if (id) {
+            const cliente = Demo.cliente(id);
+            cliente.nombre = nombre;
+            cliente.telefono = telefono;
+            Demo.toast("Cliente actualizado.");
+        } else {
+            Demo.estado.clientes.push({
+                id: Demo.nuevoId("clientes"),
+                nombre: nombre,
+                telefono: telefono,
+                fecha_creacion: Demo.hoyISO()
+            });
+            Demo.toast("Cliente registrado.");
+        }
+
+        Demo.guardar();
+        modalCliente.hide();
+        tabla.refrescar();
+    });
+
+    function pintarMotos() {
+        const motos = motosDe(clienteActual.id);
+        document.getElementById("tabla-motos").innerHTML = motos.length
+            ? motos
+                  .map(
+                      (m) => `
+                <tr>
+                    <td>${Demo.esc(m.modelo)}</td>
+                    <td>${Demo.esc(m.placa)}</td>
+                    <td>${m.ano}</td>
+                    <td class="text-end">
+                        <button class="btn btn-danger btn-sm" data-eliminar-moto="${m.id}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>`
+                  )
+                  .join("")
+            : '<tr><td colspan="4" class="tabla-vacia">Este cliente todavía no tiene motos.</td></tr>';
+    }
+
+    document.getElementById("tabla-motos").addEventListener("click", (evento) => {
+        const boton = evento.target.closest("[data-eliminar-moto]");
+        if (!boton) return;
+        const id = Number(boton.dataset.eliminarMoto);
+        const citas = Demo.estado.citas.filter((c) => c.moto_id === id);
+        if (citas.length) {
+            Demo.toast("No puedes eliminar una moto con citas registradas.", "error");
+            return;
+        }
+        if (!confirm("¿Eliminar esta moto?")) return;
+        Demo.estado.motos = Demo.estado.motos.filter((m) => m.id !== id);
+        Demo.guardar();
+        pintarMotos();
+        tabla.refrescar();
+        Demo.toast("Moto eliminada.", "info");
+    });
+
+    document.getElementById("form-moto").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const modelo = document.getElementById("moto-modelo").value.trim();
+        const placa = document.getElementById("moto-placa").value.trim().toUpperCase();
+        const ano = Number(document.getElementById("moto-ano").value);
+
+        if (!modelo || !placa || !ano) return Demo.toast("Completa modelo, placa y año.", "error");
+        if (Demo.estado.motos.some((m) => m.placa.toLowerCase() === placa.toLowerCase())) {
+            return Demo.toast("Ya existe una moto con esa placa.", "error");
+        }
+
+        Demo.estado.motos.push({
+            id: Demo.nuevoId("motos"),
+            cliente_id: clienteActual.id,
+            modelo: modelo,
+            placa: placa,
+            ano: ano
+        });
+
+        Demo.guardar();
+        document.getElementById("form-moto").reset();
+        pintarMotos();
+        tabla.refrescar();
+        Demo.toast("Moto agregada.");
+    });
+})();
+</script>
+</body>
+</html>

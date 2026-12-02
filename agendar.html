@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Agendar cita · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> registra la llegada de una moto y sus servicios.</div>
+    </div>
+
+    <h1 class="mb-4">Agendar cita</h1>
+
+    <form id="form-cita" novalidate>
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="card">
+                    <h2 class="h5 mb-3">Datos del cliente y la moto</h2>
+
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label for="cliente" class="form-label">Cliente</label>
+                            <select class="form-select" id="cliente" required></select>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label for="moto" class="form-label">Moto</label>
+                            <select class="form-select" id="moto" required></select>
+                            <div class="form-text" id="ayuda-moto"></div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="telefono" class="form-label">Teléfono</label>
+                            <input type="tel" class="form-control" id="telefono" maxlength="20">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">Correo</label>
+                            <input type="email" class="form-control" id="email" maxlength="80">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="kilometros" class="form-label">Kilometraje</label>
+                            <input type="number" min="0" step="1" class="form-control" id="kilometros" placeholder="Ej. 18500">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="fecha" class="form-label">Fecha</label>
+                            <input type="date" class="form-control" id="fecha" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="hora" class="form-label">Hora de llegada</label>
+                            <input type="time" class="form-control" id="hora" required>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="card h-100 d-flex flex-column">
+                    <h2 class="h5 mb-3">Servicios solicitados</h2>
+                    <div class="lista-servicios flex-grow-1" id="lista-servicios"></div>
+
+                    <div class="total-section">
+                        <span class="total-label">Total estimado</span>
+                        <span class="total-valor" id="total-estimado">$0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="citas.html" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check2-circle me-1"></i>Agendar cita
+            </button>
+        </div>
+    </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.proteger()) return;
+    Demo.montarSidebar("agendar");
+
+    const selectCliente = document.getElementById("cliente");
+    const selectMoto = document.getElementById("moto");
+    const telefono = document.getElementById("telefono");
+    const email = document.getElementById("email");
+    const kilometros = document.getElementById("kilometros");
+    const fecha = document.getElementById("fecha");
+    const hora = document.getElementById("hora");
+    const listaServicios = document.getElementById("lista-servicios");
+    const totalEstimado = document.getElementById("total-estimado");
+
+    const ahora = new Date();
+    fecha.value = Demo.hoyISO();
+    hora.value = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+
+    selectCliente.innerHTML =
+        '<option value="">Selecciona un cliente…</option>' +
+        Demo.estado.clientes
+            .map((c) => `<option value="${c.id}">${Demo.esc(c.nombre)}</option>`)
+            .join("");
+
+    listaServicios.innerHTML = Demo.estado.servicios
+        .map(
+            (s) => `
+        <label class="item">
+            <span>
+                <input class="form-check-input me-2" type="checkbox" value="${s.id}" data-servicio>
+                ${Demo.esc(s.nombre)}
+                <small class="d-block ms-4">${s.duracion_estimada} min · ${Demo.esc(s.descripcion)}</small>
+            </span>
+            <span class="precio">${Demo.dinero(s.costo_general)}</span>
+        </label>`
+        )
+        .join("");
+
+    function cargarMotos() {
+        const clienteId = Number(selectCliente.value);
+        const motos = Demo.estado.motos.filter((m) => m.cliente_id === clienteId);
+        const ayuda = document.getElementById("ayuda-moto");
+
+        if (!clienteId) {
+            selectMoto.innerHTML = '<option value="">Primero elige un cliente…</option>';
+            selectMoto.disabled = true;
+            ayuda.textContent = "";
+            return;
+        }
+
+        selectMoto.disabled = false;
+        selectMoto.innerHTML = motos.length
+            ? '<option value="">Selecciona una moto…</option>' +
+              motos
+                  .map((m) => `<option value="${m.id}">${Demo.esc(m.modelo)} · ${Demo.esc(m.placa)} (${m.ano})</option>`)
+                  .join("")
+            : '<option value="">El cliente no tiene motos registradas</option>';
+
+        const cliente = Demo.cliente(clienteId);
+        if (cliente) telefono.value = cliente.telefono || "";
+
+        ayuda.innerHTML = motos.length
+            ? ""
+            : 'Registra la moto desde <a href="clientes.html" class="text-decoration-underline">Clientes y motos</a>.';
+    }
+
+    selectCliente.addEventListener("change", cargarMotos);
+
+    selectMoto.addEventListener("change", () => {
+        const m = Demo.moto(selectMoto.value);
+        if (m) document.getElementById("ayuda-moto").textContent = `Año ${m.ano} · Placa ${m.placa}`;
+    });
+
+    document.getElementById("lista-servicios").addEventListener("change", () => {
+        const total = Array.from(document.querySelectorAll("[data-servicio]:checked")).reduce((t, checkbox) => {
+            const s = Demo.servicio(checkbox.value);
+            return t + (s ? Number(s.costo_general) : 0);
+        }, 0);
+        totalEstimado.textContent = Demo.dinero(total);
+    });
+
+    document.getElementById("form-cita").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+
+        const clienteId = Number(selectCliente.value);
+        const motoId = Number(selectMoto.value);
+        const servicios = Array.from(document.querySelectorAll("[data-servicio]:checked")).map((c) => Number(c.value));
+
+        if (!clienteId) return Demo.toast("Selecciona un cliente.", "error");
+        if (!motoId) return Demo.toast("Selecciona una moto (o registra una para este cliente).", "error");
+        if (!fecha.value || !hora.value) return Demo.toast("Indica fecha y hora de llegada.", "error");
+        if (!servicios.length) return Demo.toast("Selecciona al menos un servicio.", "error");
+
+        Demo.estado.citas.push({
+            id: Demo.nuevoId("citas"),
+            cliente_id: clienteId,
+            moto_id: motoId,
+            telefono: telefono.value.trim() || (Demo.cliente(clienteId).telefono || ""),
+            email: email.value.trim(),
+            kilometros: Number(kilometros.value) || 0,
+            fecha_cita: fecha.value,
+            hora_llegada: hora.value,
+            estado: "En diagnóstico",
+            servicios: servicios
+        });
+
+        Demo.guardar();
+        location.href = "citas.html?creada=1";
+    });
+
+    cargarMotos();
+})();
+</script>
+</body>
+</html>

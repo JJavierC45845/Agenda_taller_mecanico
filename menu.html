@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Menú principal · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> sistema de taller con datos ficticios. Puedes probar todos los flujos; nada se envía a un servidor.</div>
+    </div>
+
+    <div class="welcome-header text-center">
+        <div class="container py-4">
+            <h1 class="mb-1" id="bienvenida">Bienvenido</h1>
+            <p class="mb-0" id="subtitulo">Panel de control del taller</p>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4" id="tarjetas-resumen"></div>
+
+    <h2 class="h5 mb-3">¿Qué quieres hacer?</h2>
+    <div class="menu-grid" id="menu-grid"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.proteger()) return;
+    Demo.montarSidebar("menu");
+
+    const sesion = Demo.sesion();
+    document.getElementById("bienvenida").textContent = `Bienvenido, ${sesion.nombre}`;
+    document.getElementById("subtitulo").textContent =
+        sesion.rol === "Admin"
+            ? "Panel de administración del taller"
+            : "Panel de trabajo del empleado";
+
+    if (new URLSearchParams(location.search).get("denegado")) {
+        Demo.toast("Esa sección es solo para administradores.", "error");
+    }
+
+    const hoy = Demo.hoyISO();
+    const citasHoy = Demo.estado.citas.filter((c) => c.fecha_cita === hoy);
+    const activas = Demo.estado.citas.filter((c) => c.estado !== "completada");
+    const stockBajo = Demo.estado.inventario.filter((p) => p.cantidad <= 5);
+
+    const tarjetas = [
+        { titulo: "Citas de hoy", valor: citasHoy.length, icono: "bi-calendar2-check", nota: "agendadas para hoy" },
+        { titulo: "Citas activas", valor: activas.length, icono: "bi-tools", nota: "en proceso o por entregar" },
+        { titulo: "Total facturado", valor: Demo.dinero(Demo.sumar(Demo.estado.facturas.filter((f) => f.estado !== "cancelada"), "total")), icono: "bi-receipt", nota: `${Demo.estado.facturas.length} factura(s) emitidas` }
+    ];
+
+    if (Demo.esAdmin()) {
+        tarjetas.push({
+            titulo: "Refacciones con stock bajo",
+            valor: stockBajo.length,
+            icono: "bi-exclamation-triangle",
+            nota: "5 piezas o menos"
+        });
+    }
+
+    document.getElementById("tarjetas-resumen").innerHTML = tarjetas
+        .map(
+            (t) => `
+        <div class="col-sm-6 col-xl-3">
+            <div class="card h-100 py-2">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="card-title-sm">${t.titulo}</div>
+                        <div class="stat">${t.valor}</div>
+                        <small style="color: var(--color-accent);">${t.nota}</small>
+                    </div>
+                    <i class="bi ${t.icono} fs-3" style="color: var(--color-accent);"></i>
+                </div>
+            </div>
+        </div>`
+        )
+        .join("");
+
+    const bloques = [
+        { href: "citas.html", icono: "bi-calendar2-check-fill", titulo: "Citas", desc: "Consultar y actualizar el estado", roles: ["Admin", "Empleado"] },
+        { href: "agendar.html", icono: "bi-calendar-plus-fill", titulo: "Agendar cita", desc: "Registrar la llegada de una moto", roles: ["Admin", "Empleado"] },
+        { href: "clientes.html", icono: "bi-people-fill", titulo: "Clientes y motos", desc: "Datos de contacto y vehículos", roles: ["Admin", "Empleado"] },
+        { href: "cobrar.html", icono: "bi-cash-coin", titulo: "Cobrar", desc: "Servicios y refacciones en una factura", roles: ["Admin", "Empleado"] },
+        { href: "facturas.html", icono: "bi-receipt", titulo: "Facturas", desc: "Historial y recibos imprimibles", roles: ["Admin", "Empleado"] },
+        { href: "servicios.html", icono: "bi-tools", titulo: "Servicios", desc: "Catálogo de trabajos y precios", roles: ["Admin"] },
+        { href: "inventario.html", icono: "bi-box-seam-fill", titulo: "Inventario", desc: "Refacciones y existencias", roles: ["Admin"] },
+        { href: "empleados.html", icono: "bi-person-badge-fill", titulo: "Empleados", desc: "Personal y roles de acceso", roles: ["Admin"] }
+    ];
+
+    document.getElementById("menu-grid").innerHTML = bloques
+        .filter((b) => b.roles.includes(sesion.rol))
+        .map(
+            (b) => `
+        <a class="menu-block" href="${b.href}">
+            <i class="bi ${b.icono}"></i>
+            <p class="menu-title">${b.titulo}</p>
+            <p class="menu-desc">${b.desc}</p>
+        </a>`
+        )
+        .join("");
+})();
+</script>
+</body>
+</html>

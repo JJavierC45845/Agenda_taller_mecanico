@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Servicios · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> catálogo de servicios y categorías de refacciones.</div>
+    </div>
+
+    <h1 class="mb-4">Servicios y categorías</h1>
+
+    <ul class="nav nav-pills mb-3" id="pestanas">
+        <li class="nav-item">
+            <button class="nav-link active" data-pestana="servicios">Servicios</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-pestana="categorias">Categorías</button>
+        </li>
+    </ul>
+
+    <section id="panel-servicios">
+        <div class="card">
+            <div class="mb-3">
+                <h2 class="h5 mb-2">Catálogo de servicios</h2>
+                <div class="d-flex gap-2">
+                    <input type="search" class="form-control form-control-sm buscador" id="buscar-servicios" placeholder="Buscar servicio…">
+                    <button class="btn btn-primary btn-sm text-nowrap" id="btn-nuevo-servicio">
+                        <i class="bi bi-plus-lg"></i> Nuevo
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Servicio</th>
+                            <th>Descripción</th>
+                            <th>Duración</th>
+                            <th>Costo</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-servicios"></tbody>
+                </table>
+            </div>
+
+            <nav class="mt-3" id="paginador-servicios"></nav>
+        </div>
+    </section>
+
+    <section id="panel-categorias" class="d-none">
+        <div class="card">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="h5 mb-0">Categorías de refacciones</h2>
+                <button class="btn btn-primary btn-sm" id="btn-nueva-categoria">
+                    <i class="bi bi-plus-lg"></i> Nueva
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Categoría</th>
+                            <th>Descripción</th>
+                            <th>Refacciones</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-categorias"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div class="modal fade" id="modalServicio" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-servicio">Nuevo servicio</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-servicio">
+                <div class="modal-body">
+                    <input type="hidden" id="servicio-id">
+                    <div class="mb-3">
+                        <label for="servicio-nombre" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="servicio-nombre" maxlength="80" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="servicio-descripcion" class="form-label">Descripción</label>
+                        <input type="text" class="form-control" id="servicio-descripcion" maxlength="140">
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label for="servicio-costo" class="form-label">Costo</label>
+                            <input type="number" class="form-control" id="servicio-costo" min="0" step="0.01" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="servicio-duracion" class="form-label">Duración (min)</label>
+                            <input type="number" class="form-control" id="servicio-duracion" min="5" step="5" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCategoria" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-categoria">Nueva categoría</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-categoria">
+                <div class="modal-body">
+                    <input type="hidden" id="categoria-id">
+                    <div class="mb-3">
+                        <label for="categoria-nombre" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="categoria-nombre" maxlength="60" required>
+                    </div>
+                    <div class="mb-1">
+                        <label for="categoria-descripcion" class="form-label">Descripción</label>
+                        <input type="text" class="form-control" id="categoria-descripcion" maxlength="120">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.soloAdmin()) return;
+    Demo.montarSidebar("servicios");
+
+    const modalServicio = new bootstrap.Modal(document.getElementById("modalServicio"));
+    const modalCategoria = new bootstrap.Modal(document.getElementById("modalCategoria"));
+
+    /* ---------------- pestañas ---------------- */
+
+    document.getElementById("pestanas").addEventListener("click", (evento) => {
+        const boton = evento.target.closest("[data-pestana]");
+        if (!boton) return;
+        document.querySelectorAll("#pestanas .nav-link").forEach((b) => b.classList.remove("active"));
+        boton.classList.add("active");
+        const activa = boton.dataset.pestana;
+        document.getElementById("panel-servicios").classList.toggle("d-none", activa !== "servicios");
+        document.getElementById("panel-categorias").classList.toggle("d-none", activa !== "categorias");
+    });
+
+    /* ---------------- servicios ---------------- */
+
+    const tablaServicios = Demo.tabla({
+        tbody: "#tabla-servicios",
+        paginador: "#paginador-servicios",
+        buscador: "#buscar-servicios",
+        columnas: 5,
+        vacio: "No hay servicios registrados.",
+        datos: () => Demo.estado.servicios.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+        busca: (s) => `${s.nombre} ${s.descripcion}`,
+        fila: (s) => `
+            <tr>
+                <td class="fw-semibold">${Demo.esc(s.nombre)}</td>
+                <td style="color: var(--color-accent);">${Demo.esc(s.descripcion || "")}</td>
+                <td class="text-nowrap">${s.duracion_estimada} min</td>
+                <td class="text-nowrap precio">${Demo.dinero(s.costo_general)}</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-secondary btn-sm" data-editar-servicio="${s.id}"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-danger btn-sm" data-eliminar-servicio="${s.id}"><i class="bi bi-trash"></i></button>
+                </td>
+            </tr>`
+    });
+
+    document.getElementById("btn-nuevo-servicio").addEventListener("click", () => {
+        document.getElementById("titulo-servicio").textContent = "Nuevo servicio";
+        document.getElementById("servicio-id").value = "";
+        document.getElementById("form-servicio").reset();
+        modalServicio.show();
+    });
+
+    document.getElementById("tabla-servicios").addEventListener("click", (evento) => {
+        const editar = evento.target.closest("[data-editar-servicio]");
+        const eliminar = evento.target.closest("[data-eliminar-servicio]");
+
+        if (editar) {
+            const s = Demo.servicio(editar.dataset.editarServicio);
+            if (!s) return;
+            document.getElementById("titulo-servicio").textContent = "Editar servicio";
+            document.getElementById("servicio-id").value = s.id;
+            document.getElementById("servicio-nombre").value = s.nombre;
+            document.getElementById("servicio-descripcion").value = s.descripcion || "";
+            document.getElementById("servicio-costo").value = s.costo_general;
+            document.getElementById("servicio-duracion").value = s.duracion_estimada;
+            modalServicio.show();
+        }
+
+        if (eliminar) {
+            const s = Demo.servicio(eliminar.dataset.eliminarServicio);
+            if (!s) return;
+            const usado =
+                Demo.estado.citas.some((c) => (c.servicios || []).includes(s.id)) ||
+                Demo.estado.facturas.some((f) => f.detalles.some((d) => d.servicio_id === s.id));
+            if (usado) {
+                Demo.toast("No puedes eliminar un servicio con citas o facturas asociadas.", "error");
+                return;
+            }
+            if (!confirm(`¿Eliminar el servicio “${s.nombre}”?`)) return;
+            Demo.estado.servicios = Demo.estado.servicios.filter((x) => x.id !== s.id);
+            Demo.guardar();
+            tablaServicios.refrescar();
+            Demo.toast("Servicio eliminado.", "info");
+        }
+    });
+
+    document.getElementById("form-servicio").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const id = document.getElementById("servicio-id").value;
+        const datos = {
+            nombre: document.getElementById("servicio-nombre").value.trim(),
+            descripcion: document.getElementById("servicio-descripcion").value.trim(),
+            costo_general: Number(document.getElementById("servicio-costo").value),
+            duracion_estimada: Number(document.getElementById("servicio-duracion").value)
+        };
+
+        if (!datos.nombre || datos.costo_general < 0 || datos.duracion_estimada <= 0) {
+            Demo.toast("Completa el nombre, el costo y la duración.", "error");
+            return;
+        }
+
+        if (id) {
+            Object.assign(Demo.servicio(id), datos);
+            Demo.toast("Servicio actualizado.");
+        } else {
+            Demo.estado.servicios.push({ id: Demo.nuevoId("servicios"), ...datos });
+            Demo.toast("Servicio creado.");
+        }
+
+        Demo.guardar();
+        modalServicio.hide();
+        tablaServicios.refrescar();
+    });
+
+    /* ---------------- categorías ---------------- */
+
+    function productosDe(id) {
+        return Demo.estado.inventario.filter((p) => p.categoria_id === id).length;
+    }
+
+    function pintarCategorias() {
+        const categorias = Demo.estado.categorias.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+        document.getElementById("tabla-categorias").innerHTML = categorias
+            .map(
+                (c) => `
+            <tr>
+                <td class="fw-semibold">${Demo.esc(c.nombre)}</td>
+                <td style="color: var(--color-accent);">${Demo.esc(c.descripcion || "")}</td>
+                <td>${productosDe(c.id)}</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-secondary btn-sm" data-editar-categoria="${c.id}"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-danger btn-sm" data-eliminar-categoria="${c.id}"><i class="bi bi-trash"></i></button>
+                </td>
+            </tr>`
+            )
+            .join("");
+    }
+
+    document.getElementById("btn-nueva-categoria").addEventListener("click", () => {
+        document.getElementById("titulo-categoria").textContent = "Nueva categoría";
+        document.getElementById("categoria-id").value = "";
+        document.getElementById("form-categoria").reset();
+        modalCategoria.show();
+    });
+
+    document.getElementById("tabla-categorias").addEventListener("click", (evento) => {
+        const editar = evento.target.closest("[data-editar-categoria]");
+        const eliminar = evento.target.closest("[data-eliminar-categoria]");
+
+        if (editar) {
+            const c = Demo.categoria(editar.dataset.editarCategoria);
+            if (!c) return;
+            document.getElementById("titulo-categoria").textContent = "Editar categoría";
+            document.getElementById("categoria-id").value = c.id;
+            document.getElementById("categoria-nombre").value = c.nombre;
+            document.getElementById("categoria-descripcion").value = c.descripcion || "";
+            modalCategoria.show();
+        }
+
+        if (eliminar) {
+            const c = Demo.categoria(eliminar.dataset.eliminarCategoria);
+            if (!c) return;
+            if (productosDe(c.id)) {
+                Demo.toast("No puedes eliminar una categoría con refacciones registradas.", "error");
+                return;
+            }
+            if (!confirm(`¿Eliminar la categoría “${c.nombre}”?`)) return;
+            Demo.estado.categorias = Demo.estado.categorias.filter((x) => x.id !== c.id);
+            Demo.guardar();
+            pintarCategorias();
+            Demo.toast("Categoría eliminada.", "info");
+        }
+    });
+
+    document.getElementById("form-categoria").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const id = document.getElementById("categoria-id").value;
+        const nombre = document.getElementById("categoria-nombre").value.trim();
+        const descripcion = document.getElementById("categoria-descripcion").value.trim();
+
+        if (!nombre) return Demo.toast("Escribe el nombre de la categoría.", "error");
+
+        if (id) {
+            const categoria = Demo.categoria(id);
+            categoria.nombre = nombre;
+            categoria.descripcion = descripcion;
+            Demo.toast("Categoría actualizada.");
+        } else {
+            Demo.estado.categorias.push({ id: Demo.nuevoId("categorias"), nombre: nombre, descripcion: descripcion });
+            Demo.toast("Categoría creada.");
+        }
+
+        Demo.guardar();
+        modalCategoria.hide();
+        pintarCategorias();
+    });
+
+    pintarCategorias();
+})();
+</script>
+</body>
+</html>

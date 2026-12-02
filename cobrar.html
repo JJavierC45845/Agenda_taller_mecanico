@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cobrar · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> agrega servicios y refacciones; al generar la factura se descuenta el inventario.</div>
+    </div>
+
+    <h1 class="mb-4">Cobrar</h1>
+
+    <div class="card mb-4">
+        <h2 class="h5 mb-3">Cliente y moto</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="cliente" class="form-label">Cliente</label>
+                <select class="form-select" id="cliente"></select>
+            </div>
+            <div class="col-md-6">
+                <label for="moto" class="form-label">Moto</label>
+                <select class="form-select" id="moto"></select>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <ul class="nav nav-pills mb-3" id="pestanas">
+                    <li class="nav-item"><button class="nav-link active" data-pestana="servicios">Servicios</button></li>
+                    <li class="nav-item"><button class="nav-link" data-pestana="productos">Refacciones</button></li>
+                </ul>
+
+                <div class="lista-servicios" id="lista-servicios"></div>
+                <div class="lista-servicios d-none" id="lista-productos"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card h-100 d-flex flex-column">
+                <h2 class="h5 mb-3">Carrito</h2>
+
+                <div class="table-responsive flex-grow-1">
+                    <table class="table carrito-tabla">
+                        <thead>
+                            <tr>
+                                <th>Concepto</th>
+                                <th>Precio</th>
+                                <th>Cantidad</th>
+                                <th class="text-end">Subtotal</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-carrito"></tbody>
+                    </table>
+                </div>
+
+                <div class="total-section">
+                    <span class="total-label">Total</span>
+                    <span class="total-valor" id="total-carrito">$0.00</span>
+                </div>
+
+                <button class="btn btn-primary w-100 mt-3 py-2" id="btn-facturar">
+                    <i class="bi bi-receipt me-2"></i>Generar factura
+                </button>
+                <button class="btn btn-secondary w-100 mt-2" id="btn-limpiar">Vaciar carrito</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.proteger()) return;
+    Demo.montarSidebar("cobrar");
+
+    const selectCliente = document.getElementById("cliente");
+    const selectMoto = document.getElementById("moto");
+    const cuerpoCarrito = document.getElementById("tabla-carrito");
+    let carrito = [];
+
+    /* ---------------- selects ---------------- */
+
+    selectCliente.innerHTML =
+        '<option value="">Selecciona un cliente…</option>' +
+        Demo.estado.clientes
+            .map((c) => `<option value="${c.id}">${Demo.esc(c.nombre)}</option>`)
+            .join("");
+
+    function cargarMotos(clienteId) {
+        const motos = Demo.estado.motos.filter((m) => m.cliente_id === Number(clienteId));
+        selectMoto.innerHTML = motos.length
+            ? motos.map((m) => `<option value="${m.id}">${Demo.esc(m.modelo)} · ${Demo.esc(m.placa)}</option>`).join("")
+            : '<option value="">Sin motos registradas</option>';
+        selectMoto.disabled = !motos.length;
+    }
+
+    selectCliente.addEventListener("change", () => cargarMotos(selectCliente.value));
+
+    /* ---------------- catálogos ---------------- */
+
+    function pintarServicios() {
+        document.getElementById("lista-servicios").innerHTML = Demo.estado.servicios
+            .map(
+                (s) => `
+            <div class="item">
+                <div>
+                    <div>${Demo.esc(s.nombre)}</div>
+                    <small>${s.duracion_estimada} min</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="precio">${Demo.dinero(s.costo_general)}</span>
+                    <button class="btn btn-accent btn-sm" data-agregar-servicio="${s.id}">
+                        <i class="bi bi-plus-lg"></i>
+                    </button>
+                </div>
+            </div>`
+            )
+            .join("");
+    }
+
+    function pintarProductos() {
+        document.getElementById("lista-productos").innerHTML = Demo.estado.inventario
+            .map((p) => {
+                const enCarrito = carrito.find((i) => i.tipo === "producto" && i.id === p.id);
+                const disponible = p.cantidad - (enCarrito ? enCarrito.cantidad : 0);
+                return `
+                <div class="item">
+                    <div>
+                        <div>${Demo.esc(p.nombre)}</div>
+                        <small>${Demo.esc(p.codigo_producto)} · ${disponible} disponibles</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="precio">${Demo.dinero(p.precio_unitario)}</span>
+                        <button class="btn btn-accent btn-sm" data-agregar-producto="${p.id}"
+                            ${disponible <= 0 ? "disabled" : ""}>
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
+                </div>`;
+            })
+            .join("");
+    }
+
+    /* ---------------- carrito ---------------- */
+
+    function total() {
+        return carrito.reduce((t, i) => t + i.precio_unitario * i.cantidad, 0);
+    }
+
+    function pintarCarrito() {
+        cuerpoCarrito.innerHTML = carrito.length
+            ? carrito
+                  .map(
+                      (i, indice) => `
+                <tr>
+                    <td>
+                        <div>${Demo.esc(i.descripcion)}</div>
+                        <small style="color: var(--color-accent);">${i.tipo === "servicio" ? "Servicio" : "Refacción"}</small>
+                    </td>
+                    <td class="text-nowrap">${Demo.dinero(i.precio_unitario)}</td>
+                    <td>
+                        <div class="cantidad-control">
+                            <button class="btn btn-secondary btn-sm" data-menos="${indice}">−</button>
+                            <span class="px-1">${i.cantidad}</span>
+                            <button class="btn btn-secondary btn-sm" data-mas="${indice}">+</button>
+                        </div>
+                    </td>
+                    <td class="text-end text-nowrap precio">${Demo.dinero(i.precio_unitario * i.cantidad)}</td>
+                    <td class="text-end">
+                        <button class="btn btn-danger btn-sm" data-quitar="${indice}"><i class="bi bi-x-lg"></i></button>
+                    </td>
+                </tr>`
+                  )
+                  .join("")
+            : `<tr><td colspan="5" class="tabla-vacia">
+                   <i class="bi bi-cart-x fs-4 d-block mb-2"></i>Agrega servicios o refacciones al carrito.
+               </td></tr>`;
+
+        document.getElementById("total-carrito").textContent = Demo.dinero(total());
+        pintarProductos();
+    }
+
+    document.getElementById("lista-servicios").addEventListener("click", (evento) => {
+        const boton = evento.target.closest("[data-agregar-servicio]");
+        if (!boton) return;
+        const servicio = Demo.servicio(boton.dataset.agregarServicio);
+        if (!servicio) return;
+
+        const existente = carrito.find((i) => i.tipo === "servicio" && i.id === servicio.id);
+        if (existente) {
+            existente.cantidad += 1;
+        } else {
+            carrito.push({
+                tipo: "servicio",
+                id: servicio.id,
+                descripcion: servicio.nombre,
+                precio_unitario: Number(servicio.costo_general),
+                cantidad: 1
+            });
+        }
+        pintarCarrito();
+    });
+
+    document.getElementById("lista-productos").addEventListener("click", (evento) => {
+        const boton = evento.target.closest("[data-agregar-producto]");
+        if (!boton) return;
+        const producto = Demo.producto(boton.dataset.agregarProducto);
+        if (!producto) return;
+
+        const existente = carrito.find((i) => i.tipo === "producto" && i.id === producto.id);
+        const enCarrito = existente ? existente.cantidad : 0;
+        if (enCarrito >= producto.cantidad) {
+            Demo.toast(`Solo hay ${producto.cantidad} pieza(s) de ${producto.nombre}.`, "error");
+            return;
+        }
+
+        if (existente) {
+            existente.cantidad += 1;
+        } else {
+            carrito.push({
+                tipo: "producto",
+                id: producto.id,
+                descripcion: producto.nombre,
+                precio_unitario: Number(producto.precio_unitario),
+                cantidad: 1
+            });
+        }
+        pintarCarrito();
+    });
+
+    cuerpoCarrito.addEventListener("click", (evento) => {
+        const mas = evento.target.closest("[data-mas]");
+        const menos = evento.target.closest("[data-menos]");
+        const quitar = evento.target.closest("[data-quitar]");
+
+        if (mas) {
+            const item = carrito[Number(mas.dataset.mas)];
+            if (!item) return;
+            if (item.tipo === "producto") {
+                const producto = Demo.producto(item.id);
+                if (item.cantidad >= producto.cantidad) {
+                    Demo.toast(`Solo hay ${producto.cantidad} pieza(s) disponibles.`, "error");
+                    return;
+                }
+            }
+            item.cantidad += 1;
+            pintarCarrito();
+        }
+
+        if (menos) {
+            const indice = Number(menos.dataset.menos);
+            if (!carrito[indice]) return;
+            carrito[indice].cantidad -= 1;
+            if (carrito[indice].cantidad <= 0) carrito.splice(indice, 1);
+            pintarCarrito();
+        }
+
+        if (quitar) {
+            carrito.splice(Number(quitar.dataset.quitar), 1);
+            pintarCarrito();
+        }
+    });
+
+    document.getElementById("pestanas").addEventListener("click", (evento) => {
+        const boton = evento.target.closest("[data-pestana]");
+        if (!boton) return;
+        document.querySelectorAll("#pestanas .nav-link").forEach((b) => b.classList.remove("active"));
+        boton.classList.add("active");
+        const activa = boton.dataset.pestana;
+        document.getElementById("lista-servicios").classList.toggle("d-none", activa !== "servicios");
+        document.getElementById("lista-productos").classList.toggle("d-none", activa !== "productos");
+    });
+
+    document.getElementById("btn-limpiar").addEventListener("click", () => {
+        if (!carrito.length) return;
+        carrito = [];
+        pintarCarrito();
+    });
+
+    /* ---------------- facturar ---------------- */
+
+    document.getElementById("btn-facturar").addEventListener("click", () => {
+        const clienteId = Number(selectCliente.value);
+        const motoId = Number(selectMoto.value);
+
+        if (!clienteId) return Demo.toast("Selecciona un cliente.", "error");
+        if (!carrito.length) return Demo.toast("El carrito está vacío.", "error");
+        if (!motoId) return Demo.toast("Selecciona la moto a la que corresponde el trabajo.", "error");
+
+        const totalFactura = total();
+        const numero = "F" + String(Date.now()).slice(-6);
+
+        const factura = {
+            id: Demo.nuevoId("facturas"),
+            numero_factura: numero,
+            cliente_id: clienteId,
+            moto_id: motoId,
+            fecha_emision: Demo.hoyISO(),
+            total: totalFactura,
+            estado: "pagada",
+            empleado_id: Demo.sesion().empleado_id || 1,
+            detalles: carrito.map((i) => ({
+                tipo: i.tipo,
+                servicio_id: i.tipo === "servicio" ? i.id : null,
+                producto_id: i.tipo === "producto" ? i.id : null,
+                descripcion: i.descripcion,
+                cantidad: i.cantidad,
+                precio_unitario: i.precio_unitario
+            }))
+        };
+
+        // Descontar existencias
+        carrito
+            .filter((i) => i.tipo === "producto")
+            .forEach((i) => {
+                const producto = Demo.producto(i.id);
+                if (producto) producto.cantidad = Math.max(0, producto.cantidad - i.cantidad);
+            });
+
+        Demo.estado.facturas.push(factura);
+        Demo.guardar();
+        location.href = `facturas.html?nueva=${factura.id}`;
+    });
+
+    /* ---------------- arranque ---------------- */
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("cliente")) {
+        selectCliente.value = params.get("cliente");
+        cargarMotos(selectCliente.value);
+        if (params.get("moto")) selectMoto.value = params.get("moto");
+    } else {
+        cargarMotos("");
+    }
+
+    pintarServicios();
+    pintarCarrito();
+})();
+</script>
+</body>
+</html>

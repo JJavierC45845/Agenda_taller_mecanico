@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventario · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> las existencias bajan automáticamente cuando cobras una refacción.</div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Inventario</h1>
+            <p class="mb-0" style="color: var(--color-accent);">Refacciones y productos del taller.</p>
+        </div>
+        <button class="btn btn-primary" id="btn-nuevo">
+            <i class="bi bi-plus-lg me-2"></i>Nueva refacción
+        </button>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Productos</div>
+                <div class="stat" id="total-productos">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Piezas en existencia</div>
+                <div class="stat" id="total-piezas">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Valor del inventario</div>
+                <div class="stat" id="valor-inventario" style="font-size: 1.45rem;">$0.00</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Stock bajo</div>
+                <div class="stat" id="stock-bajo">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="mb-3">
+            <h2 class="h5 mb-2">Existencias</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                <select class="form-select form-select-sm" id="filtro-categoria" style="width: auto;">
+                    <option value="">Todas las categorías</option>
+                </select>
+                <input type="search" class="form-control form-control-sm buscador" id="buscador" placeholder="Código o nombre…">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Refacción</th>
+                        <th>Categoría</th>
+                        <th>Existencia</th>
+                        <th>Precio</th>
+                        <th>Valor</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-inventario"></tbody>
+            </table>
+        </div>
+
+        <nav class="mt-3" id="paginador-inventario"></nav>
+    </div>
+</div>
+
+<div class="modal fade" id="modalProducto" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titulo-producto">Nueva refacción</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="form-producto">
+                <div class="modal-body">
+                    <input type="hidden" id="producto-id">
+                    <div class="row g-3">
+                        <div class="col-5">
+                            <label for="producto-codigo" class="form-label">Código</label>
+                            <input type="text" class="form-control" id="producto-codigo" maxlength="20" placeholder="ACE-003" required>
+                        </div>
+                        <div class="col-7">
+                            <label for="producto-nombre" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="producto-nombre" maxlength="100" required>
+                        </div>
+                        <div class="col-12">
+                            <label for="producto-categoria" class="form-label">Categoría</label>
+                            <select class="form-select" id="producto-categoria" required></select>
+                        </div>
+                        <div class="col-6">
+                            <label for="producto-cantidad" class="form-label">Existencia</label>
+                            <input type="number" class="form-control" id="producto-cantidad" min="0" step="1" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="producto-precio" class="form-label">Precio unitario</label>
+                            <input type="number" class="form-control" id="producto-precio" min="0" step="0.01" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.soloAdmin()) return;
+    Demo.montarSidebar("inventario");
+
+    const modal = new bootstrap.Modal(document.getElementById("modalProducto"));
+    const filtro = document.getElementById("filtro-categoria");
+    const selectCategoria = document.getElementById("producto-categoria");
+
+    filtro.innerHTML += Demo.estado.categorias
+        .map((c) => `<option value="${c.id}">${Demo.esc(c.nombre)}</option>`)
+        .join("");
+
+    function cargarCategorias() {
+        selectCategoria.innerHTML = Demo.estado.categorias
+            .map((c) => `<option value="${c.id}">${Demo.esc(c.nombre)}</option>`)
+            .join("");
+    }
+
+    const tabla = Demo.tabla({
+        tbody: "#tabla-inventario",
+        paginador: "#paginador-inventario",
+        buscador: "#buscador",
+        columnas: 7,
+        vacio: "No hay refacciones con ese criterio.",
+        datos: () =>
+            Demo.estado.inventario
+                .filter((p) => !filtro.value || p.categoria_id === Number(filtro.value))
+                .slice()
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+        busca: (p) => `${p.codigo_producto} ${p.nombre} ${Demo.categoria(p.categoria_id)?.nombre || ""}`,
+        fila: (p) => `
+            <tr>
+                <td class="text-nowrap" style="color: var(--color-accent);">${Demo.esc(p.codigo_producto)}</td>
+                <td class="fw-semibold">${Demo.esc(p.nombre)}</td>
+                <td>${Demo.esc(Demo.categoria(p.categoria_id)?.nombre || "—")}</td>
+                <td class="text-nowrap ${p.cantidad <= 5 ? "stock-bajo" : ""}">
+                    ${p.cantidad} ${p.cantidad <= 5 ? '<i class="bi bi-exclamation-triangle-fill ms-1"></i>' : ""}
+                </td>
+                <td class="text-nowrap">${Demo.dinero(p.precio_unitario)}</td>
+                <td class="text-nowrap precio">${Demo.dinero(p.cantidad * p.precio_unitario)}</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-secondary btn-sm" data-editar="${p.id}"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-danger btn-sm" data-eliminar="${p.id}"><i class="bi bi-trash"></i></button>
+                </td>
+            </tr>`,
+        alPintar: () => {
+            const inventario = Demo.estado.inventario;
+            document.getElementById("total-productos").textContent = inventario.length;
+            document.getElementById("total-piezas").textContent = inventario.reduce((t, p) => t + Number(p.cantidad), 0);
+            document.getElementById("valor-inventario").textContent = Demo.dinero(
+                inventario.reduce((t, p) => t + Number(p.cantidad) * Number(p.precio_unitario), 0)
+            );
+            document.getElementById("stock-bajo").textContent = inventario.filter((p) => p.cantidad <= 5).length;
+        }
+    });
+
+    filtro.addEventListener("change", () => tabla.refrescar());
+
+    document.getElementById("btn-nuevo").addEventListener("click", () => {
+        cargarCategorias();
+        document.getElementById("titulo-producto").textContent = "Nueva refacción";
+        document.getElementById("producto-id").value = "";
+        document.getElementById("form-producto").reset();
+        modal.show();
+    });
+
+    document.getElementById("tabla-inventario").addEventListener("click", (evento) => {
+        const editar = evento.target.closest("[data-editar]");
+        const eliminar = evento.target.closest("[data-eliminar]");
+
+        if (editar) {
+            const p = Demo.producto(editar.dataset.editar);
+            if (!p) return;
+            cargarCategorias();
+            document.getElementById("titulo-producto").textContent = "Editar refacción";
+            document.getElementById("producto-id").value = p.id;
+            document.getElementById("producto-codigo").value = p.codigo_producto;
+            document.getElementById("producto-nombre").value = p.nombre;
+            document.getElementById("producto-categoria").value = p.categoria_id;
+            document.getElementById("producto-cantidad").value = p.cantidad;
+            document.getElementById("producto-precio").value = p.precio_unitario;
+            modal.show();
+        }
+
+        if (eliminar) {
+            const p = Demo.producto(eliminar.dataset.eliminar);
+            if (!p) return;
+            const usado = Demo.estado.facturas.some((f) => f.detalles.some((d) => d.producto_id === p.id));
+            if (usado) {
+                Demo.toast("No puedes eliminar una refacción que ya aparece en facturas.", "error");
+                return;
+            }
+            if (!confirm(`¿Eliminar “${p.nombre}” del inventario?`)) return;
+            Demo.estado.inventario = Demo.estado.inventario.filter((x) => x.id !== p.id);
+            Demo.guardar();
+            tabla.refrescar();
+            Demo.toast("Refacción eliminada.", "info");
+        }
+    });
+
+    document.getElementById("form-producto").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        const id = document.getElementById("producto-id").value;
+        const datos = {
+            codigo_producto: document.getElementById("producto-codigo").value.trim().toUpperCase(),
+            nombre: document.getElementById("producto-nombre").value.trim(),
+            categoria_id: Number(selectCategoria.value),
+            cantidad: Number(document.getElementById("producto-cantidad").value),
+            precio_unitario: Number(document.getElementById("producto-precio").value)
+        };
+
+        if (!datos.codigo_producto || !datos.nombre || !datos.categoria_id) {
+            Demo.toast("Completa el código, el nombre y la categoría.", "error");
+            return;
+        }
+        if (datos.cantidad < 0 || datos.precio_unitario < 0) {
+            Demo.toast("La existencia y el precio no pueden ser negativos.", "error");
+            return;
+        }
+
+        const repetido = Demo.estado.inventario.some(
+            (p) => p.codigo_producto.toLowerCase() === datos.codigo_producto.toLowerCase() && p.id !== Number(id)
+        );
+        if (repetido) return Demo.toast("Ya existe una refacción con ese código.", "error");
+
+        if (id) {
+            Object.assign(Demo.producto(id), datos);
+            Demo.toast("Refacción actualizada.");
+        } else {
+            Demo.estado.inventario.push({ id: Demo.nuevoId("inventario"), ...datos });
+            Demo.toast("Refacción agregada.");
+        }
+
+        Demo.guardar();
+        modal.hide();
+        tabla.refrescar();
+    });
+
+    cargarCategorias();
+})();
+</script>
+</body>
+</html>

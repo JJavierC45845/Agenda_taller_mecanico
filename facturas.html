@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Facturas · Taller Moto (demo)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="style/estandar.css">
+    <link rel="stylesheet" href="style/demo.css">
+</head>
+<body>
+
+<div class="sidebar" id="sidebar"></div>
+
+<div class="main-content">
+    <div class="demo-banner">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Demo:</strong> abre una factura para ver el recibo y usar la opción de imprimir.</div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Facturas</h1>
+            <p class="mb-0" style="color: var(--color-accent);">Historial de cobros del taller.</p>
+        </div>
+        <a href="cobrar.html" class="btn btn-primary">
+            <i class="bi bi-cash-coin me-2"></i>Cobrar</a>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Facturas emitidas</div>
+                <div class="stat" id="total-facturas">0</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Total facturado</div>
+                <div class="stat" id="total-monto" style="font-size: 1.45rem;">$0.00</div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card py-2">
+                <div class="card-title-sm">Pendientes de pago</div>
+                <div class="stat" id="total-pendientes">0</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="mb-3">
+            <h2 class="h5 mb-2">Facturas</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                <select class="form-select form-select-sm" id="filtro-estado" style="width: auto;">
+                    <option value="">Todos los estados</option>
+                    <option value="pagada">Pagadas</option>
+                    <option value="pendiente">Pendientes</option>
+                    <option value="cancelada">Canceladas</option>
+                </select>
+                <input type="search" class="form-control form-control-sm buscador" id="buscador" placeholder="Folio, cliente o placa…">
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Moto</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-facturas"></tbody>
+            </table>
+        </div>
+
+        <nav class="mt-3" id="paginador-facturas"></nav>
+    </div>
+</div>
+
+<div class="modal fade" id="modalFactura" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Factura</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="cuerpo-factura"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-accent d-none" id="btn-pagar">Marcar como pagada</button>
+                <button type="button" class="btn btn-primary" id="btn-imprimir">
+                    <i class="bi bi-printer me-1"></i>Imprimir
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/demo.js"></script>
+<script>
+(function () {
+    if (!Demo.proteger()) return;
+    Demo.montarSidebar("facturas");
+
+    const modal = new bootstrap.Modal(document.getElementById("modalFactura"));
+    const filtro = document.getElementById("filtro-estado");
+    let facturaActual = null;
+
+    function listado() {
+        return Demo.estado.facturas
+            .filter((f) => !filtro.value || f.estado === filtro.value)
+            .slice()
+            .sort((a, b) => (a.fecha_emision < b.fecha_emision ? 1 : a.fecha_emision > b.fecha_emision ? -1 : b.id - a.id));
+    }
+
+    const tabla = Demo.tabla({
+        tbody: "#tabla-facturas",
+        paginador: "#paginador-facturas",
+        buscador: "#buscador",
+        columnas: 7,
+        vacio: "No hay facturas con ese criterio.",
+        datos: listado,
+        busca: (f) => `${f.numero_factura} ${Demo.nombreCliente(f.cliente_id)} ${Demo.nombreMoto(f.moto_id)}`,
+        fila: (f) => `
+            <tr>
+                <td class="fw-semibold text-nowrap">${Demo.esc(f.numero_factura)}</td>
+                <td class="text-nowrap">${Demo.fecha(f.fecha_emision)}</td>
+                <td>${Demo.esc(Demo.nombreCliente(f.cliente_id))}</td>
+                <td>${Demo.esc(Demo.nombreMoto(f.moto_id))}</td>
+                <td class="text-nowrap precio">${Demo.dinero(f.total)}</td>
+                <td>${Demo.badgeEstado(f.estado)}</td>
+                <td class="text-nowrap">
+                    <button class="btn btn-outline-accent btn-sm" data-ver="${f.id}">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" data-eliminar="${f.id}" title="Cancelar factura">
+                        <i class="bi bi-slash-circle"></i>
+                    </button>
+                </td>
+            </tr>`,
+        alPintar: (lista) => {
+            document.getElementById("total-facturas").textContent = Demo.estado.facturas.length;
+            document.getElementById("total-monto").textContent = Demo.dinero(
+                Demo.estado.facturas.filter((f) => f.estado !== "cancelada").reduce((t, f) => t + Number(f.total), 0)
+            );
+            document.getElementById("total-pendientes").textContent =
+                Demo.estado.facturas.filter((f) => f.estado === "pendiente").length;
+        }
+    });
+
+    function abrir(factura) {
+        facturaActual = factura;
+        const detalles = factura.detalles || [];
+
+        document.getElementById("cuerpo-factura").innerHTML = `
+            <div class="recibo">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h4 class="mb-0">Taller Moto</h4>
+                        <div style="font-size: 0.8rem; color: #666;">Av. de los Mecánicos 120 · León, Gto.<br>Tel. 477 000 1122</div>
+                    </div>
+                    <div class="text-end">
+                        <div style="font-size: 0.8rem; color: #666;">Factura</div>
+                        <div class="fw-bold">${Demo.esc(factura.numero_factura)}</div>
+                        <div style="font-size: 0.8rem; color: #666;">${Demo.fecha(factura.fecha_emision)}</div>
+                    </div>
+                </div>
+
+                <div class="row mb-3" style="font-size: 0.85rem;">
+                    <div class="col-6">
+                        <strong>Cliente</strong><br>
+                        ${Demo.esc(Demo.nombreCliente(factura.cliente_id))}<br>
+                        ${Demo.esc(Demo.cliente(factura.cliente_id)?.telefono || "")}
+                    </div>
+                    <div class="col-6">
+                        <strong>Moto</strong><br>
+                        ${Demo.esc(Demo.nombreMoto(factura.moto_id))}<br>
+                        Atendió: ${Demo.esc(Demo.empleado(factura.empleado_id)?.nombre || "—")}
+                    </div>
+                </div>
+
+                <table class="tabla-recibo">
+                    <thead>
+                        <tr>
+                            <th>Concepto</th>
+                            <th class="num">Cant.</th>
+                            <th class="num">Precio</th>
+                            <th class="num">Importe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${detalles
+                            .map(
+                                (d) => `
+                            <tr>
+                                <td>${Demo.esc(d.descripcion)}</td>
+                                <td class="num">${d.cantidad}</td>
+                                <td class="num">${Demo.dinero(d.precio_unitario)}</td>
+                                <td class="num">${Demo.dinero(d.cantidad * d.precio_unitario)}</td>
+                            </tr>`
+                            )
+                            .join("")}
+                    </tbody>
+                </table>
+
+                <div class="recibo-total mt-3">Total: ${Demo.dinero(factura.total)}</div>
+                <div class="text-end mt-1">${Demo.badgeEstado(factura.estado)}</div>
+            </div>`;
+
+        const pagar = document.getElementById("btn-pagar");
+        pagar.classList.toggle("d-none", factura.estado !== "pendiente");
+
+        modal.show();
+    }
+
+    document.getElementById("tabla-facturas").addEventListener("click", (evento) => {
+        const ver = evento.target.closest("[data-ver]");
+        const eliminar = evento.target.closest("[data-eliminar]");
+
+        if (ver) {
+            const factura = Demo.estado.facturas.find((f) => f.id === Number(ver.dataset.ver));
+            if (factura) abrir(factura);
+        }
+
+        if (eliminar) {
+            const factura = Demo.estado.facturas.find((f) => f.id === Number(eliminar.dataset.eliminar));
+            if (!factura) return;
+            if (factura.estado === "cancelada") {
+                Demo.toast("Esta factura ya está cancelada.", "info");
+                return;
+            }
+            if (!confirm(`¿Cancelar la factura ${factura.numero_factura}?`)) return;
+            factura.estado = "cancelada";
+            Demo.guardar();
+            tabla.refrescar();
+            Demo.toast("Factura cancelada.", "info");
+        }
+    });
+
+    document.getElementById("btn-pagar").addEventListener("click", () => {
+        if (!facturaActual) return;
+        facturaActual.estado = "pagada";
+        Demo.guardar();
+        modal.hide();
+        tabla.refrescar();
+        Demo.toast("Factura marcada como pagada.");
+    });
+
+    document.getElementById("btn-imprimir").addEventListener("click", () => window.print());
+
+    filtro.addEventListener("change", () => tabla.refrescar());
+
+    const nueva = new URLSearchParams(location.search).get("nueva");
+    if (nueva) {
+        const factura = Demo.estado.facturas.find((f) => f.id === Number(nueva));
+        if (factura) {
+            Demo.toast(`Factura ${factura.numero_factura} generada.`);
+            setTimeout(() => abrir(factura), 400);
+        }
+    }
+})();
+</script>
+</body>
+</html>
