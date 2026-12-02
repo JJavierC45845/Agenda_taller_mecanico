@@ -44,6 +44,7 @@ window.Demo = (function () {
 
     function reiniciar() {
         localStorage.removeItem(CLAVE);
+        localStorage.removeItem(CLAVE_SESION);
         location.href = "index.html";
     }
 
@@ -237,10 +238,22 @@ window.Demo = (function () {
                 <div class="usuario">
                     <i class="bi bi-person-circle me-1"></i>${esc(s.nombre)} · ${esc(s.rol)}
                 </div>
+                <button class="btn btn-secondary btn-salir mb-2" id="btn-reiniciar">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reiniciar demo
+                </button>
                 <button class="btn btn-accent btn-salir" id="btn-salir">
                     Salir <i class="bi bi-box-arrow-right ms-1"></i>
                 </button>
             </div>`;
+
+        const reiniciarBtn = document.getElementById("btn-reiniciar");
+        if (reiniciarBtn) {
+            reiniciarBtn.addEventListener("click", () => {
+                if (confirm("¿Restablecer los datos de ejemplo? Se perderán los cambios que hayas hecho en la demo.")) {
+                    reiniciar();
+                }
+            });
+        }
 
         const salirBtn = document.getElementById("btn-salir");
         if (salirBtn) salirBtn.addEventListener("click", salir);

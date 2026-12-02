@@ -89,6 +89,17 @@ a { text-decoration: none; }
     padding: 0.45rem;
 }
 
+.sidebar .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+}
+
+.sidebar .btn-secondary:hover {
+    background: var(--color-accent);
+    color: var(--text-dark);
+}
+
 /* ---------- tarjetas y tablas ---------- */
 
 .card + .card {
